@@ -20,6 +20,7 @@ const (
 	InvalidManagedCreditKind
 	InvalidManagedCreditReason
 	InvalidDomain
+	InvalidCreditBalance
 )
 
 func (e ValidationError) Diagnostic() (string, string) {
@@ -52,6 +53,8 @@ func (e ValidationError) Diagnostic() (string, string) {
 		return "kind", "kind: choose payment for a managed client top-up"
 	case InvalidManagedCreditReason:
 		return "reason", "reason: provide a nonblank reason for a managed client payment"
+	case InvalidCreditBalance:
+		return "amount_usd", "amount_usd: keep the company's total credits from -1000000000000 through 1000000000000 USD"
 	case InvalidDomain:
 		return "domain", "domain: provide the company website or public domain name, such as example.com"
 	default:
