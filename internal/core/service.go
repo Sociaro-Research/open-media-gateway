@@ -539,6 +539,9 @@ func normalizeModelOptions(descriptor MediaModel, options MediaOptions, deferRes
 	if options.NegativePrompt != "" && !descriptor.SupportsNegativePrompt {
 		return MediaOptions{}, optionError("negative_prompt", "is not supported by this model; omit it")
 	}
+	if options.Gender != "" && !descriptor.SupportsGender {
+		return MediaOptions{}, optionChoices("gender", nil)
+	}
 	switch descriptor.MediaType {
 	case "image":
 		if len(descriptor.Resolutions) == 0 && options.Resolution != "" {
@@ -572,9 +575,6 @@ func normalizeModelOptions(descriptor MediaModel, options MediaOptions, deferRes
 		}
 		if descriptor.SupportsGender && options.Gender != "female" && options.Gender != "male" {
 			return MediaOptions{}, optionChoices("gender", []string{"female", "male"})
-		}
-		if !descriptor.SupportsGender && options.Gender != "" {
-			return MediaOptions{}, optionChoices("gender", nil)
 		}
 		fallthrough
 	case "audio":
