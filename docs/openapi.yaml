@@ -4885,7 +4885,7 @@ paths:
               additionalProperties: false
               required: [amount_usd, paid_at, method, external_id]
               properties:
-                amount_usd: {type: number, exclusiveMinimum: 0}
+                amount_usd: {type: number, exclusiveMinimum: 0, maximum: 1000000}
                 paid_at: {type: string, format: date}
                 method: {type: string, minLength: 1, maxLength: 200}
                 reason: {type: string, maxLength: 1000}

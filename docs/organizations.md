@@ -408,8 +408,8 @@ subordinates; existing grant, delegation and revocation rules apply. An admin ca
 record payments to sales employees and former employees with bonus history.
 Self-payments are forbidden. Revoked rights are rechecked inside the transaction.
 
-A payout records a positive USD amount, actual date, required payment method and
-optional note. It records an external payment; it does not transfer funds. A
+A payout records a positive USD amount of at most 1000000, actual date, required
+payment method and optional note. It records an external payment; it does not transfer funds. A
 client-generated operation UUID prevents duplicate retry deductions. Changed
 content under the same UUID conflicts. Payments may exceed the available balance.
 Accruals, corrections and payouts are immutable; audit records identify payment
