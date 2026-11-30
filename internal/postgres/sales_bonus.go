@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"github.com/Sociaro-Research/open-media-gateway/internal/identity"
+	"github.com/Sociaro-Research/open-media-gateway/internal/money"
 	"github.com/Sociaro-Research/open-media-gateway/internal/system"
 	"github.com/google/uuid"
 	"strings"
@@ -103,7 +104,7 @@ func (r *SystemRepository) RecordBonusPayout(ctx context.Context, actor, target 
 	if _, e := time.Parse("2006-01-02", in.PaidAt); e != nil {
 		return 0, system.ErrBonusInput
 	}
-	if _, e := uuid.Parse(in.ExternalID); e != nil || in.Amount <= 0 || in.Method == "" || len(in.Method) > 200 || len(in.Reason) > 1000 {
+	if _, e := uuid.Parse(in.ExternalID); e != nil || in.Amount <= 0 || in.Amount > money.USD(1_000_000*money.Scale) || in.Method == "" || len(in.Method) > 200 || len(in.Reason) > 1000 {
 		return 0, system.ErrBonusInput
 	}
 	tx, e := beginAuditTx(ctx, r.db)

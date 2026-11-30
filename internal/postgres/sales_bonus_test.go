@@ -179,7 +179,7 @@ func TestSalesProfitAndBonusLedger(t *testing.T) {
 	grant, e := r.SalesPermissions(ctx, users["admin"])
 	must(e)
 	must(r.SetSalesPermission(ctx, users["admin"], users["lead"], "bonuses", system.SalesPermissionChange{Enabled: true, Version: grant.Version}))
-	for _, bad := range []system.BonusPayout{{Amount: 0, PaidAt: payout.PaidAt, Method: "Bank", ExternalID: uuid.NewString()}, {Amount: 1, PaidAt: "2026-02-30", Method: "Bank", ExternalID: uuid.NewString()}, {Amount: 1, PaidAt: payout.PaidAt, Method: " ", ExternalID: uuid.NewString()}} {
+	for _, bad := range []system.BonusPayout{{Amount: 0, PaidAt: payout.PaidAt, Method: "Bank", ExternalID: uuid.NewString()}, {Amount: 1, PaidAt: "2026-02-30", Method: "Bank", ExternalID: uuid.NewString()}, {Amount: 1, PaidAt: payout.PaidAt, Method: " ", ExternalID: uuid.NewString()}, {Amount: money.USD(1_000_000*money.Scale) + 1, PaidAt: payout.PaidAt, Method: "Bank", ExternalID: uuid.NewString()}} {
 		if _, e = r.RecordBonusPayout(ctx, users["lead"], users["manager"], bad); !errors.Is(e, system.ErrBonusInput) {
 			t.Fatal("invalid payout", e)
 		}
