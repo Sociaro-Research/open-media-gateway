@@ -277,7 +277,7 @@ func (s *Server) organizations(w http.ResponseWriter, r *http.Request) {
 		var weekly *money.USD
 		limitProvided := len(input.WeeklyLimit) != 0
 		if limitProvided && json.Unmarshal(input.WeeklyLimit, &weekly) != nil {
-			writeError(w, 400, "invalid_request", "weekly_limit_usd must be a number or null for unlimited")
+			orgError(w, org.InvalidWeeklyLimit)
 			return
 		}
 		if addOnly {
@@ -425,8 +425,12 @@ func (s *Server) organizations(w http.ResponseWriter, r *http.Request) {
 			credit = *input.CreditLimit
 		}
 		var weekly *money.USD
-		if len(input.DefaultWeeklyLimit) == 0 || json.Unmarshal(input.DefaultWeeklyLimit, &weekly) != nil {
+		if len(input.DefaultWeeklyLimit) == 0 {
 			writeError(w, 400, "invalid_request", "default_weekly_limit_usd is required; use null for unlimited")
+			return
+		}
+		if json.Unmarshal(input.DefaultWeeklyLimit, &weekly) != nil {
+			orgError(w, org.InvalidDefaultWeeklyLimit)
 			return
 		}
 		var markup []*money.Percent
