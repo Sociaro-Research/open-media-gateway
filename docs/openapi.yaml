@@ -8452,6 +8452,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         "403":
           description: Administrator role or scope required
+        "404":
+          description: No catalogue schedule for this provider
         "503":
           description: Catalogue synchronization unavailable
       security:
@@ -8500,6 +8502,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         "403":
           description: Administrator role or scope required
+        "404":
+          description: No catalogue schedule for this provider
         "503":
           description: Catalogue synchronization unavailable
       security:

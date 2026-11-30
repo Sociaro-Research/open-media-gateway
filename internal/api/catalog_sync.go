@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/Sociaro-Research/open-media-gateway/internal/catalogsync"
@@ -27,6 +28,18 @@ func (s *Server) catalogSyncAdmin(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	actor := identity.ActorID(ctx)
 	path := r.URL.Path
+	if strings.HasPrefix(path, "/v1/system/catalog/providers/") {
+		// State and Versions read an unknown provider as empty, so a typo looked like an unchecked provider.
+		schedules, err := s.catalogSync.Schedules(ctx)
+		if err != nil {
+			systemError(w, err)
+			return
+		}
+		if !slices.ContainsFunc(schedules, func(s catalogsync.Schedule) bool { return s.Provider == r.PathValue("id") }) {
+			writeError(w, 404, "not_found", "No catalogue schedule for this provider")
+			return
+		}
+	}
 	var result any
 	switch {
 	case strings.HasPrefix(path, "/v1/system/catalog/documents/"):
