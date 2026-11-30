@@ -480,6 +480,15 @@ func (r *SystemRepository) AddOrganizationCredit(ctx context.Context, actor, id 
 	if !errors.Is(e, sql.ErrNoRows) {
 		return c, e
 	}
+	// The balance is read as a bigint sum of micros; past that range every
+	// organization list fails, so refuse a credit the balance could not hold.
+	var fits bool
+	if e = tx.QueryRowContext(ctx, `SELECT ABS(COALESCE(SUM(amount_micros),0)::numeric+$2::bigint)<=$3::bigint FROM organization_credits WHERE organization_id=$1`, id, c.Amount, money.USD(1_000_000_000_000*money.Scale)).Scan(&fits); e != nil {
+		return c, e
+	}
+	if !fits {
+		return c, org.InvalidCreditBalance
+	}
 	c.ID = uuid.NewString()
 	c.Actor = actor
 	e = tx.QueryRowContext(ctx, `INSERT INTO organization_credits(id,organization_id,actor_id,amount_micros,kind,reason,external_id) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING created_at`, c.ID, id, actor, c.Amount, c.Kind, c.Reason, c.ExternalID).Scan(&c.CreatedAt)
