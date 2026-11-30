@@ -42,7 +42,7 @@ func (f *cancelConfirmationFixture) ClearAuthorizationAttempt(context.Context, s
 	f.cleared = true
 	return nil
 }
-func (f *cancelConfirmationFixture) ClearUnsharedAuthorizationAttempt(context.Context, string, string) error {
+func (f *cancelConfirmationFixture) FinishAuthorizationStart(context.Context, string, string, bool) error {
 	return nil
 }
 func TestCancellationKeepsProofUnlessHostConfirms(t *testing.T) {
@@ -468,6 +468,74 @@ func TestFailedCreatorKeepsRequestAReusingStartIsStillFinishing(t *testing.T) {
 	}
 	if resumed, e := manager.Authorization(ctx, owner.ID); e != nil || resumed.ID != r.view.ID || resumed.Code != r.view.Code {
 		t.Fatal("returned request cannot be resumed", e)
+	}
+}
+
+// Two starts of the same request are both refused: the request reused by the
+// second start must not stay behind, or Connect becomes Retry request for good.
+func TestConcurrentStartsAllRefusedKeepNoRequest(t *testing.T) {
+	db := workspaceDatabase(t)
+	ctx := context.Background()
+	owner, e := postgres.NewAuthRepository(db).UpsertGoogleUser(ctx, uuid.NewString(), uuid.NewString()+"@fixture.test", "Local admin", "")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = db.Exec(`UPDATE users SET is_system_admin=TRUE WHERE id=$1`, owner.ID); e != nil {
+		t.Fatal(e)
+	}
+	var starts atomic.Int32
+	var accept atomic.Bool
+	held, release := make(chan struct{}), make(chan struct{})
+	host := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Device string `json:"device_code"`
+		}
+		if json.NewDecoder(r.Body).Decode(&in) != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if accept.Load() {
+			fmt.Fprintf(w, `{"user_code":%q}`, wa.UserCode(in.Device))
+			return
+		}
+		// The first start is held after the host received it; both are refused.
+		if starts.Add(1) == 1 {
+			close(held)
+			<-release
+		}
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	defer host.Close()
+	letFirstFail := sync.OnceFunc(func() { close(release) })
+	defer letFirstFail()
+	cipher, _ := providerconfig.NewCipher(strings.Repeat("v", 32))
+	repo := postgres.NewSystemRepository(db)
+	manager := remote.New(repo, cipher, host.Client())
+	begin := func() (remote.AuthorizationView, error) {
+		return manager.BeginAuthorization(ctx, owner.ID, host.URL, "Local installation", "http://localhost:8088", 0)
+	}
+	first := make(chan error, 1)
+	go func() { _, err := begin(); first <- err }()
+	select {
+	case <-held:
+	case e := <-first:
+		t.Fatal("first start failed before the host received it", e)
+	case <-time.After(30 * time.Second):
+		t.Fatal("host never received the first start")
+	}
+	if _, e = begin(); !errors.Is(e, remote.ErrUnavailable) {
+		t.Fatal("refused second start succeeded", e)
+	}
+	letFirstFail()
+	if e = <-first; !errors.Is(e, remote.ErrUnavailable) {
+		t.Fatal("refused first start succeeded", e)
+	}
+	if _, e = repo.AuthorizationAttempt(ctx, owner.ID); !errors.Is(e, remote.ErrNotFound) {
+		t.Fatal("request refused by every start is still saved", e)
+	}
+	accept.Store(true)
+	if view, e := begin(); e != nil || view.Code == "" {
+		t.Fatal("Connect did not start fresh after every start was refused", e)
 	}
 }
 

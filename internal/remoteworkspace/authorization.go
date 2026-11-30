@@ -31,7 +31,7 @@ type AuthorizationRepository interface {
 	AuthorizationAttempt(context.Context, string) (Attempt, error)
 	SaveAuthorizationAttempt(context.Context, Attempt) (Attempt, error)
 	ClearAuthorizationAttempt(context.Context, string, string) error
-	ClearUnsharedAuthorizationAttempt(context.Context, string, string) error
+	FinishAuthorizationStart(context.Context, string, string, bool) error
 }
 type AuthorizationView struct {
 	CurrentRevision int64 `json:"current_connection_revision"`
@@ -150,22 +150,18 @@ func (m *Manager) beginAuthorization(ctx context.Context, owner, origin, name, c
 		return AuthorizationView{}, err
 	}
 	accepted := false
-	if attempt.ID == id {
-		// This call created the request and nothing has redeemed its proof, so no key
-		// can exist for it. Drop it on failure: keeping it blocks every retry until the
-		// central server confirms a cancellation it may never have received.
-		// Once the central server has accepted this start, or another start has
-		// reused the request and may still have it accepted, keep it: the owner can
-		// still finish or cancel it.
-		defer func() {
-			if err != nil && !accepted {
-				// Bounded: a blocked delete must not hold the failed start's response.
-				cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-				defer cancel()
-				_ = repo.ClearUnsharedAuthorizationAttempt(cleanup, owner, id)
-			}
-		}()
-	}
+	// Every start, also one that reused a pending request, reports its answer.
+	// Once the central server may have accepted any start, the request is kept: the
+	// owner can still finish or cancel it. When every start was refused, nothing has
+	// redeemed its proof, so no key can exist for it, and the last start to finish
+	// drops it: keeping it blocks every retry until the central server confirms a
+	// cancellation it may never have received.
+	defer func() {
+		// Bounded: a blocked write must not hold the start's response.
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_ = repo.FinishAuthorizationStart(cleanup, owner, attempt.ID, accepted)
+	}()
 	if !attempt.Expires.After(time.Now()) {
 		return AuthorizationView{}, wa.ErrUnavailable
 	}
