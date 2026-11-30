@@ -12,6 +12,7 @@ import (
 	"github.com/Sociaro-Research/open-media-gateway/internal/identity"
 	org "github.com/Sociaro-Research/open-media-gateway/internal/organization"
 	"github.com/Sociaro-Research/open-media-gateway/internal/postgres"
+	"github.com/Sociaro-Research/open-media-gateway/internal/system"
 )
 
 type diagnosticProfileStore struct {
@@ -108,6 +109,31 @@ func TestOrganizationHTTPDiagnosticsOnlyUseKnownCauses(t *testing.T) {
 		orgError(w, err)
 		if w.Code != 400 || !strings.Contains(w.Body.String(), `"param":"name"`) {
 			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestOrganizationWeeklyLimitErrorsNameTheField(t *testing.T) {
+	s, _ := newPersonalTestServer()
+	s.system = &organizationFixture{systemFixture: &systemFixture{settings: system.Defaults(), admins: map[string]bool{"alice": true}}}
+	for _, tc := range []struct {
+		path, body, field, message string
+	}{
+		{"", `{"name":"Team","default_weekly_limit_usd":"25"}`, "default_weekly_limit_usd", "default_weekly_limit_usd: use a number"},
+		{"", `{"name":"Team","default_weekly_limit_usd":1e30}`, "default_weekly_limit_usd", "default_weekly_limit_usd: use a number"},
+		{"", `{"name":"Team"}`, "", "default_weekly_limit_usd is required"},
+		{"/members/bob", `{"role":"member","weekly_limit_usd":1e30}`, "weekly_limit_usd", "weekly_limit_usd: use a number"},
+	} {
+		w := sendTest(s.handler(), "PUT", "/v1/organizations/"+fixtureOrg+tc.path, tc.body, "alice", "")
+		var got struct {
+			Error struct {
+				Message string
+				Param   *string
+			}
+		}
+		json.Unmarshal(w.Body.Bytes(), &got)
+		if w.Code != 400 || !strings.HasPrefix(got.Error.Message, tc.message) || (tc.field == "") != (got.Error.Param == nil) || tc.field != "" && *got.Error.Param != tc.field {
+			t.Fatal(tc.body, w.Code, w.Body.String())
 		}
 	}
 }
