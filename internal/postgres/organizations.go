@@ -306,7 +306,7 @@ func (r *SystemRepository) setOrganizationMember(ctx context.Context, actor, id,
 	if identity.CompanyBoundary(ctx) != "" {
 		var targetID string
 		if e = tx.QueryRowContext(ctx, `SELECT u.id FROM users u JOIN organization_members m ON m.user_id=u.id WHERE m.organization_id=$1 AND (u.id::text=$2 OR lower(u.email)=lower($2)) AND NOT u.is_client_manager ORDER BY u.id LIMIT 1`, id, target).Scan(&targetID); e != nil {
-			return org.ErrNotFound
+			return org.ErrMemberNotFound
 		}
 		if e = guardCompanyMutation(ctx, tx, id, targetID); e != nil {
 			return e
@@ -325,14 +325,14 @@ func (r *SystemRepository) setOrganizationMember(ctx context.Context, actor, id,
 			// Only administrators reach this point, so it does not reveal accounts to company managers.
 			return org.ErrUnknownUser
 		}
-		return org.ErrNotFound
+		return org.ErrMemberNotFound
 	}
 	var previous string
 	var previousLimit *money.USD
 	e = tx.QueryRowContext(ctx, `SELECT role,weekly_limit_micros FROM organization_members WHERE organization_id=$1 AND user_id=$2 AND removed_at IS NULL`, id, uid).Scan(&previous, &previousLimit)
 	if errors.Is(e, sql.ErrNoRows) {
 		if access != "system_admin" || remove {
-			return org.ErrNotFound
+			return org.ErrMemberNotFound
 		}
 	} else if e != nil {
 		return e
