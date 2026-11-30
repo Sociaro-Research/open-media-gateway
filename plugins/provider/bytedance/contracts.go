@@ -2,6 +2,7 @@ package bytedance
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/Sociaro-Research/open-media-gateway/internal/core"
 	"github.com/Sociaro-Research/open-media-gateway/internal/modelcatalog"
@@ -39,6 +40,10 @@ func (a *Adapter) ValidateRequest(ctx context.Context, r core.MediaRequest) erro
 	}
 	if core.IsManualCall(ctx) {
 		return nil
+	}
+	// Seedance and Seedream have no speech or music input; never drop these silently.
+	if o := r.Options; o.Voice != "" || o.Language != "" || o.Instructions != "" || o.Lyrics != "" || o.Gender != "" {
+		return fmt.Errorf("%w: ByteDance models take no voice, language, instructions, lyrics or gender; omit them", core.ErrOptionsInvalid)
 	}
 	if knownModel(r.Model) && describeModel(r.Model).MediaType == "video" {
 		if _, err := normalizeVideoDuration(describeModel(r.Model), r.Options.Duration); err != nil {

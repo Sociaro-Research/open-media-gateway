@@ -457,3 +457,19 @@ func TestReferenceModesBecomeNativeRoles(t *testing.T) {
 		})
 	}
 }
+
+// The adapter never sends these fields, so it must refuse them instead of
+// accepting a paid job that silently lacks what was asked for.
+func TestValidateRequestRefusesSpeechAndMusicOptions(t *testing.T) {
+	adapter := &Adapter{clock: beforeSeedanceRetirement}
+	for name, options := range map[string]core.MediaOptions{"voice": {Voice: "alloy"}, "language": {Language: "en"}, "instructions": {Instructions: "calm"}, "lyrics": {Lyrics: "la la"}, "gender": {Gender: "female"}} {
+		for _, id := range []string{"dreamina-seedance-2-0-260128", "seedance-1-0-pro-250528"} {
+			if err := adapter.ValidateRequest(context.Background(), core.MediaRequest{Model: id, Prompt: "synthetic", Options: options}); !errors.Is(err, core.ErrOptionsInvalid) {
+				t.Errorf("%s accepted %s: %v", id, name, err)
+			}
+		}
+	}
+	if err := adapter.ValidateRequest(context.Background(), core.MediaRequest{Model: "dreamina-seedance-2-0-260128", Prompt: "synthetic"}); err != nil {
+		t.Fatal("plain request refused", err)
+	}
+}
