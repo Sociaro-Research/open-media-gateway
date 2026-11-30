@@ -55,7 +55,7 @@ func generationValidationError(w http.ResponseWriter, input core.CreateMediaInpu
 		if input.MediaType == "speech" {
 			field = "input"
 		}
-	case "voice", "quality", "background":
+	case "voice", "instructions", "quality", "background":
 		field = option.Field
 	case "format":
 		switch input.MediaType {

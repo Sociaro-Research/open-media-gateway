@@ -147,3 +147,26 @@ func TestSpeechRouteSelectionAndGenericAliases(t *testing.T) {
 		}
 	}
 }
+
+// A model that lists no_instructions or no_language must name the field the
+// customer has to remove, before the provider adapter sees the request.
+func TestSpeechNamesInstructionsAndLanguageTheModelDoesNotTake(t *testing.T) {
+	for _, tc := range []struct{ extra, param string }{
+		{`"instructions":"Warm"`, "instructions"},
+		{`"options":{"language":"en"}`, "options.language"},
+	} {
+		t.Run(tc.param, func(t *testing.T) {
+			repo, queue := &admissionRepository{}, &admissionQueue{}
+			provider := promptContractProvider{Adapter: mock.New(time.Millisecond, ""), model: core.MediaModel{ID: "speech", MediaType: "speech", SupportsVoice: true, Voices: []string{"fixture"}, Formats: []string{"wav"}, NoInstructions: true, NoLanguage: true}}
+			service := core.NewTaskServiceWithProviders(repo, queue, map[string]core.MediaProvider{"fixture": provider}, nil, "fixture")
+			out := openAIRequest(New(service, healthStub{}, "secret"), "/v1/audio/speech", `{"model":"fixture/speech","input":"Hello",`+tc.extra+`}`)
+			var failure struct {
+				Error struct{ Param, Message string }
+			}
+			_ = json.Unmarshal(out.Body.Bytes(), &failure)
+			if out.Code != 400 || failure.Error.Param != tc.param || !strings.Contains(failure.Error.Message, "not supported by this model") || repo.creates != 0 || len(queue.ids) != 0 {
+				t.Fatal(out.Code, out.Body)
+			}
+		})
+	}
+}
