@@ -498,6 +498,15 @@ func normalizeModelOptions(descriptor MediaModel, options MediaOptions, deferRes
 	if descriptor.NoWatermark && options.Watermark != nil {
 		return MediaOptions{}, optionError("watermark", "is not supported by this model; omit it")
 	}
+	if descriptor.NoLanguage && options.Language != "" {
+		return MediaOptions{}, optionError("language", "is not supported by this model; omit it")
+	}
+	if descriptor.NoInstructions && options.Instructions != "" {
+		return MediaOptions{}, optionError("instructions", "is not supported by this model; omit it")
+	}
+	if !descriptor.SupportsLyrics && options.Lyrics != "" {
+		return MediaOptions{}, optionError("lyrics", "is not supported by this model; omit it")
+	}
 	if descriptor.AudioAlwaysOn {
 		if options.GenerateAudio != nil && !*options.GenerateAudio {
 			return MediaOptions{}, optionError("generate_audio", "must be true or omitted; this model always generates audio")
@@ -554,6 +563,9 @@ func normalizeModelOptions(descriptor MediaModel, options MediaOptions, deferRes
 		resourceVoice := hasVoiceResourceIntent(descriptor, options)
 		if resourceVoice && options.Voice != "" {
 			return MediaOptions{}, optionError("voice", "conflicts with a saved voice reference; omit voice or remove the saved voice reference")
+		}
+		if !descriptor.SupportsVoice && options.Voice != "" {
+			return MediaOptions{}, optionError("voice", "is not supported by this model; omit it")
 		}
 		if !resourceVoice && descriptor.SupportsVoice && strings.TrimSpace(options.Voice) == "" {
 			if len(descriptor.Voices) > 0 {

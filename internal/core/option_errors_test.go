@@ -31,6 +31,10 @@ func TestModelOptionDiagnostics(t *testing.T) {
 		{"last-frame", "return_last_frame", "false or omitted", video, MediaOptions{ReturnLastFrame: new(true)}},
 		{"seed", "seed", "4294967295", video, MediaOptions{Seed: new(int64(-1))}},
 		{"negative-prompt", "negative_prompt", "omit it", video, MediaOptions{NegativePrompt: "private-rejected-value"}},
+		{"language", "language", "omit it", MediaModel{MediaType: "video", NoLanguage: true}, MediaOptions{Language: "private-rejected-value"}},
+		{"instructions", "instructions", "omit it", MediaModel{MediaType: "speech", NoInstructions: true}, MediaOptions{Instructions: "private-rejected-value"}},
+		{"no-voice", "voice", "omit it", MediaModel{MediaType: "speech"}, MediaOptions{Voice: "private-rejected-value"}},
+		{"no-lyrics", "lyrics", "omit it", MediaModel{MediaType: "music"}, MediaOptions{Lyrics: "private-rejected-value"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := NormalizeModelOptions(tc.model, tc.options)
