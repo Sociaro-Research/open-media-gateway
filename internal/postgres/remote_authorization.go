@@ -56,18 +56,30 @@ func (r *SystemRepository) SaveAuthorizationAttempt(ctx context.Context, next re
 		if current.Access != next.Access || current.Origin != next.Origin || current.Name != next.Name || current.ClientOrigin != next.ClientOrigin || current.Version != next.Version || current.ConnectionRevision != next.ConnectionRevision {
 			return next, remote.ErrConflict
 		}
+		// Under the same row lock as FinishAuthorizationStart, so it holds across instances.
+		if _, err = tx.ExecContext(ctx, `UPDATE remote_workspace_authorizations SET pending_starts=pending_starts+1 WHERE owner_id=$1`, next.Owner); err != nil {
+			return next, err
+		}
 		return current, tx.Commit()
 	}
 	if !errors.Is(err, remote.ErrNotFound) {
 		return next, err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO remote_workspace_authorizations(owner_id,id,origin,client_name,client_origin,device_ciphertext,base_version,expires_at,connection_revision,access_intent) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(owner_id) DO UPDATE SET id=EXCLUDED.id,origin=EXCLUDED.origin,client_name=EXCLUDED.client_name,client_origin=EXCLUDED.client_origin,device_ciphertext=EXCLUDED.device_ciphertext,base_version=EXCLUDED.base_version,expires_at=EXCLUDED.expires_at,connection_revision=EXCLUDED.connection_revision,access_intent=EXCLUDED.access_intent`, next.Owner, next.ID, next.Origin, next.Name, next.ClientOrigin, next.Cipher, next.Version, next.Expires, next.ConnectionRevision, next.Access)
+	_, err = tx.ExecContext(ctx, `INSERT INTO remote_workspace_authorizations(owner_id,id,origin,client_name,client_origin,device_ciphertext,base_version,expires_at,connection_revision,access_intent,pending_starts) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,1) ON CONFLICT(owner_id) DO UPDATE SET id=EXCLUDED.id,origin=EXCLUDED.origin,client_name=EXCLUDED.client_name,client_origin=EXCLUDED.client_origin,device_ciphertext=EXCLUDED.device_ciphertext,base_version=EXCLUDED.base_version,expires_at=EXCLUDED.expires_at,connection_revision=EXCLUDED.connection_revision,access_intent=EXCLUDED.access_intent,pending_starts=1,kept=FALSE`, next.Owner, next.ID, next.Origin, next.Name, next.ClientOrigin, next.Cipher, next.Version, next.Expires, next.ConnectionRevision, next.Access)
 	if err != nil {
 		return next, err
 	}
 	return next, tx.Commit()
 }
 func (r *SystemRepository) ClearAuthorizationAttempt(ctx context.Context, owner, id string) error {
+	return r.changeAuthorizationAttempt(ctx, owner, id, `DELETE FROM remote_workspace_authorizations WHERE owner_id=$1 AND id::text=$2`)
+}
+
+// FinishAuthorizationStart records the answer of one start. Starts with the same
+// details share one saved request, also across instances. A start the central
+// server may have accepted keeps it; the last start to finish clears it only when
+// every start was refused. Requests from older releases have no count and stay.
+func (r *SystemRepository) FinishAuthorizationStart(ctx context.Context, owner, id string, accepted bool) error {
 	tx, err := beginAuditTx(ctx, r.db)
 	if err != nil {
 		return err
@@ -79,7 +91,27 @@ func (r *SystemRepository) ClearAuthorizationAttempt(ctx context.Context, owner,
 	if _, err = systemActor(ctx, tx, owner); err != nil {
 		return err
 	}
-	result, err := tx.ExecContext(ctx, `DELETE FROM remote_workspace_authorizations WHERE owner_id=$1 AND id::text=$2`, owner, id)
+	if _, err = tx.ExecContext(ctx, `UPDATE remote_workspace_authorizations SET pending_starts=pending_starts-1,kept=kept OR $3 WHERE owner_id=$1 AND id::text=$2`, owner, id, accepted); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM remote_workspace_authorizations WHERE owner_id=$1 AND id::text=$2 AND pending_starts=0 AND NOT kept`, owner, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+func (r *SystemRepository) changeAuthorizationAttempt(ctx context.Context, owner, id, statement string) error {
+	tx, err := beginAuditTx(ctx, r.db)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = readSystemSettings(ctx, tx, true); err != nil {
+		return err
+	}
+	if _, err = systemActor(ctx, tx, owner); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, statement, owner, id)
 	if err != nil {
 		return err
 	}
