@@ -12,11 +12,12 @@ import (
 	"github.com/Sociaro-Research/open-media-gateway/plugins/provider/mock"
 	"github.com/Sociaro-Research/open-media-gateway/plugins/provider/openai"
 	"github.com/Sociaro-Research/open-media-gateway/plugins/provider/sonilo"
+	"github.com/Sociaro-Research/open-media-gateway/plugins/provider/vgenv"
 	"regexp"
 )
 
 // This is the only host file edited when adding or removing a module.
-var builtins = MustRegistry(openai.Definition(), mock.Definition(), bytedance.Definition(), alibaba.Definition(), agnes.Definition(), sonilo.Definition(), kling.Definition(), minimax.Definition())
+var builtins = MustRegistry(openai.Definition(), mock.Definition(), bytedance.Definition(), alibaba.Definition(), agnes.Definition(), sonilo.Definition(), kling.Definition(), minimax.Definition(), vgenv.Definition())
 
 type Registry struct {
 	definitions []providerkit.Definition
