@@ -75,6 +75,8 @@ them.
 | `AGNES_API_KEY` | Agnes AI | Inference key; explicit Check connection verifies authentication through a read-only model query |
 | `AGNES_BASE_URL` | Agnes AI | Fixed international API base, `https://apihub.agnes-ai.com/v1` |
 | `AGNES_MODEL` | Agnes AI | Initial default model, `agnes-image-2.5-flash` |
+| `VGENV_API_KEY` | vgenv | Project key for the paid [V3 video API](https://vgenv.com/en/minimax-h3-api). Text or one HTTPS first frame, 768p, 2–15 seconds. |
+| `VGENV_MODEL` | vgenv | Defaults to `base-swift`. Alternatives are `base-fast`, `base-standard`, `base-enhanced` and `base-quality`. Check project currency before sending paid jobs. |
 | `SONILO_API_KEY` | Sonilo | Platform inference key; authenticated account-services access verifies it |
 | `SONILO_BASE_URL` | Sonilo | Fixed API base, `https://api.sonilo.com/v1` |
 | `SONILO_MODEL` | Sonilo | Initial default operation, `text-to-music` |
