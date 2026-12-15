@@ -19,7 +19,7 @@ func (p mediaScopeNoNetwork) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, errors.New("network forbidden")
 }
 func TestEveryBuiltInExposesOnlyReviewedMediaGeneration(t *testing.T) {
-	if len(All()) != 8 {
+	if len(All()) != 9 {
 		t.Fatal("update scope coverage for registry change")
 	}
 	for _, d := range All() {
